@@ -7,21 +7,22 @@ from __future__ import annotations
 
 import logging
 import random
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any
+
 from pydantic import BaseModel, Field
 
-from google.adk.agents import LlmAgent
-from google.adk.tools import FunctionTool
-
 from cryptarithmetic_agent.solver import (
-    solve,
-    parse_puzzle,
-    parse_puzzle_details,
-    generate_hints,
-    generate_reasoning_trace,
     CryptarithmeticError,
     ParsedPuzzle,
+    generate_hints,
+    generate_reasoning_trace,
+    parse_puzzle_details,
+    solve,
 )
+
+if TYPE_CHECKING:
+    from google.adk.agents import LlmAgent
+    from google.adk.tools import FunctionTool
 
 logger = logging.getLogger(__name__)
 
@@ -30,64 +31,66 @@ logger = logging.getLogger(__name__)
 
 class SolvePuzzleInput(BaseModel):
     """Input parameters for solving a cryptarithmetic puzzle."""
+
     expression: str = Field(
         ...,
         description="Puzzle expression to solve, e.g. 'SEND + MORE = MONEY' or 'FORTY + TEN + TEN = SIXTY'",
-        examples=["SEND + MORE = MONEY", "FORTY + TEN + TEN = SIXTY"]
+        examples=["SEND + MORE = MONEY", "FORTY + TEN + TEN = SIXTY"],
     )
     max_solutions: int = Field(
         default=5,
         ge=1,
         le=20,
-        description="Maximum number of solutions to compute and return (default 5)"
+        description="Maximum number of solutions to compute and return (default 5)",
     )
 
 
 class ValidatePuzzleInput(BaseModel):
     """Input parameters for validating puzzle syntax and solvability."""
+
     expression: str = Field(
         ...,
         description="Puzzle expression to validate, e.g. 'SEND + MORE = MONEY'",
-        examples=["SEND + MORE = MONEY"]
+        examples=["SEND + MORE = MONEY"],
     )
 
 
 class ExplainPuzzleInput(BaseModel):
     """Input parameters for generating progressive reasoning hints."""
+
     expression: str = Field(
         ...,
         description="Puzzle expression to explain, e.g. 'SEND + MORE = MONEY'",
-        examples=["SEND + MORE = MONEY"]
+        examples=["SEND + MORE = MONEY"],
     )
     hint_level: int = Field(
         default=1,
         ge=1,
         le=3,
-        description="Detail level: 1=basic overview, 2=column equations, 3=step-by-step reasoning"
+        description="Detail level: 1=basic overview, 2=column equations, 3=step-by-step reasoning",
     )
 
 
 class GeneratePuzzleInput(BaseModel):
     """Input parameters for procedural puzzle generation."""
+
     difficulty: str = Field(
         default="medium",
-        description="Difficulty tier: 'easy', 'medium', or 'hard'"
+        description="Difficulty tier: 'easy', 'medium', or 'hard'",
     )
 
 
 # ─── Tool Class Wrapper ───────────────────────────────────────────────────────
 
 class CryptarithmeticADKTool:
-    """
-    Standard ADK Tool wrapper providing metadata, input schema, execution, and FunctionTool conversion.
-    """
+    """Standard ADK Tool wrapper providing metadata, input schema, execution, and FunctionTool conversion."""
 
     def __init__(
         self,
         name: str,
         description: str,
         func: Any,
-        input_schema: type[BaseModel]
+        input_schema: type[BaseModel],
     ) -> None:
         self.name: str = name
         self.description: str = description
@@ -101,6 +104,8 @@ class CryptarithmeticADKTool:
 
     def to_tool(self) -> FunctionTool:
         """Convert to Google ADK FunctionTool instance."""
+        from google.adk.tools import FunctionTool
+
         return FunctionTool(self.func)
 
 
@@ -146,7 +151,7 @@ def validate_puzzle(expression: str) -> dict[str, Any]:
             "leading_letters": [],
             "operands": [],
             "result": "",
-            "error": str(e)
+            "error": str(e),
         }
 
     solve_res: dict[str, Any] = solve(expression, max_solutions=1)
@@ -161,7 +166,7 @@ def validate_puzzle(expression: str) -> dict[str, Any]:
         "leading_letters": sorted(parsed.leading_letters),
         "operands": parsed.operands,
         "result": parsed.result,
-        "error": None
+        "error": None,
     }
 
 
@@ -189,7 +194,7 @@ def explain_solution(expression: str, hint_level: int = 1) -> dict[str, Any]:
             "hints": [f"Error: {e}"],
             "reasoning_steps": [],
             "column_equations": [],
-            "error": str(e)
+            "error": str(e),
         }
 
     solve_res: dict[str, Any] = solve(expression, max_solutions=1)
@@ -208,7 +213,7 @@ def explain_solution(expression: str, hint_level: int = 1) -> dict[str, Any]:
         "reasoning_steps": reasoning_steps,
         "column_equations": hint_data["column_equations"],
         "deductions": hint_data["deductions"],
-        "error": None
+        "error": None,
     }
 
 
@@ -263,31 +268,13 @@ def generate_puzzle(difficulty: str = "medium") -> dict[str, Any]:
         "difficulty": level,
         "solvable": solved["success"],
         "example_solution": solved["solutions"][0] if solved["success"] else None,
+        "metadata": solved.get("metadata", {}),
     }
 
 
-# ─── ADK Tool Declarations ────────────────────────────────────────────────────
+# ─── Lazy ADK Tool & Root Agent Builders ──────────────────────────────────────
 
-solve_tool = FunctionTool(solve_puzzle)
-validate_tool = FunctionTool(validate_puzzle)
-explain_tool = FunctionTool(explain_solution)
-generate_tool = FunctionTool(generate_puzzle)
-
-ALL_TOOLS: list[FunctionTool] = [
-    solve_tool,
-    validate_tool,
-    explain_tool,
-    generate_tool,
-]
-
-
-# ─── Root Agent Definition ────────────────────────────────────────────────────
-
-root_agent = LlmAgent(
-    name="cryptarithmetic_agent",
-    model="gemini-2.5-flash",
-    description="An expert AI assistant for cryptarithmetic puzzles - it solves, validates, hints, and generates them.",
-    instruction="""You are an expert Cryptarithmetic Puzzle Assistant.
+_ADK_SYSTEM_INSTRUCTION = """You are an expert Cryptarithmetic Puzzle Assistant.
 
 In cryptarithmetic, each letter represents a unique digit (0-9).
 For example: SEND + MORE = MONEY means each letter maps to a unique digit
@@ -306,6 +293,62 @@ BEHAVIOR:
 - Be friendly, educational, and always encourage the user to try first
 - If asked about algorithm, explain: Column-wise Constraint Satisfaction + Forward Checking + MRV + LCV
 
-Always show the substituted string (e.g. 9567 + 1085 = 10652) from the solution.""",
-    tools=ALL_TOOLS,
-)
+Always show the substituted string (e.g. 9567 + 1085 = 10652) from the solution."""
+
+
+def _init_adk_objects() -> None:
+    """Lazily initialize Google ADK FunctionTools and LlmAgent on first access."""
+    if "root_agent" in globals():
+        return
+
+    from google.adk.agents import LlmAgent
+    from google.adk.tools import FunctionTool
+
+    solve_tool = FunctionTool(solve_puzzle)
+    validate_tool = FunctionTool(validate_puzzle)
+    explain_tool = FunctionTool(explain_solution)
+    generate_tool = FunctionTool(generate_puzzle)
+    all_tools: list[FunctionTool] = [
+        solve_tool,
+        validate_tool,
+        explain_tool,
+        generate_tool,
+    ]
+    agent = LlmAgent(
+        name="cryptarithmetic_agent",
+        model="gemini-2.5-flash",
+        description=(
+            "An expert AI assistant for cryptarithmetic puzzles - "
+            "it solves, validates, hints, and generates them."
+        ),
+        instruction=_ADK_SYSTEM_INSTRUCTION,
+        tools=all_tools,
+    )
+
+    globals()["solve_tool"] = solve_tool
+    globals()["validate_tool"] = validate_tool
+    globals()["explain_tool"] = explain_tool
+    globals()["generate_tool"] = generate_tool
+    globals()["ALL_TOOLS"] = all_tools
+    globals()["root_agent"] = agent
+
+
+def get_root_agent() -> LlmAgent:
+    """Return the lazily initialized ADK LlmAgent instance."""
+    _init_adk_objects()
+    return globals()["root_agent"]
+
+
+def __getattr__(name: str) -> Any:
+    """Support direct attribute imports of root_agent and ALL_TOOLS lazily."""
+    if name in {
+        "solve_tool",
+        "validate_tool",
+        "explain_tool",
+        "generate_tool",
+        "ALL_TOOLS",
+        "root_agent",
+    }:
+        _init_adk_objects()
+        return globals()[name]
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

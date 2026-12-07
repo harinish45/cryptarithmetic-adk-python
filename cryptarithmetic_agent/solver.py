@@ -7,8 +7,8 @@ from __future__ import annotations
 import logging
 import re
 import time
-from dataclasses import dataclass, field
-from typing import Any, Optional
+from dataclasses import dataclass
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -17,22 +17,18 @@ logger = logging.getLogger(__name__)
 
 class CryptarithmeticError(ValueError):
     """Base exception for cryptarithmetic puzzle errors."""
-    pass
 
 
 class PuzzleSyntaxError(CryptarithmeticError):
     """Raised when the puzzle expression syntax is invalid."""
-    pass
 
 
 class TooManyVariablesError(CryptarithmeticError):
     """Raised when the puzzle contains more than 10 unique letters."""
-    pass
 
 
 class UnsolvablePuzzleError(CryptarithmeticError):
     """Raised when a puzzle is mathematically proven to have no solution."""
-    pass
 
 
 # ─── Data Classes ─────────────────────────────────────────────────────────────
@@ -60,7 +56,7 @@ class ColumnConstraint:
     column_index: int
     column_name: str
     operand_letters: list[str]
-    result_letter: Optional[str]
+    result_letter: str | None
     formula: str
 
 
@@ -147,7 +143,7 @@ def build_variables(all_letters: list[str], leading: set[str]) -> list[Variable]
     """Build CSP variables with initial domains (0-9, or 1-9 for leading)."""
     variables: list[Variable] = []
     for letter in all_letters:
-        domain: list[int] = list(range(1, 10)) if letter in leading else list(range(0, 10))
+        domain: list[int] = list(range(1, 10)) if letter in leading else list(range(10))
         variables.append(Variable(letter=letter, domain=domain, is_leading=(letter in leading)))
     return variables
 
@@ -164,7 +160,7 @@ def check_solution(operands: list[str], result: str, assignment: dict[str, int])
 
 # ─── Classic Heuristics & Forward Checking (Backward Compatibility) ──────────
 
-def forward_check(variables: list[Variable], assigned_idx: int, value: int) -> Optional[list[Variable]]:
+def forward_check(variables: list[Variable], assigned_idx: int, value: int) -> list[Variable] | None:
     """
     Remove `value` from the domains of all other unassigned variables.
     Returns None if any domain becomes empty (dead end).
@@ -215,27 +211,23 @@ class ColumnCSPSolver:
         self.result: str = result
         self.leading: set[str] = leading
         self.max_len: int = max(len(result), max(len(op) for op in operands))
-        self.columns: list[tuple[list[str], Optional[str]]] = self._build_columns()
+        self.columns: list[tuple[list[str], str | None]] = self._build_columns()
         self.nodes_explored: int = 0
         self.backtracks: int = 0
 
-    def _build_columns(self) -> list[tuple[list[str], Optional[str]]]:
+    def _build_columns(self) -> list[tuple[list[str], str | None]]:
         """Align operands and result characters by column from right to left."""
-        cols: list[tuple[list[str], Optional[str]]] = []
+        cols: list[tuple[list[str], str | None]] = []
         for c in range(self.max_len):
             col_ops: list[str] = [op[-1 - c] for op in self.operands if c < len(op)]
-            res_char: Optional[str] = self.result[-1 - c] if c < len(self.result) else None
+            res_char: str | None = self.result[-1 - c] if c < len(self.result) else None
             cols.append((col_ops, res_char))
         return cols
 
     def _quick_length_check(self) -> bool:
         """Prune instantly if result length is geometrically impossible."""
         max_op_len: int = max(len(op) for op in self.operands)
-        if len(self.result) < max_op_len:
-            return False
-        if len(self.result) > max_op_len + 1:
-            return False
-        return True
+        return max_op_len <= len(self.result) <= max_op_len + 1
 
     def solve(self, max_solutions: int = 5) -> list[dict[str, int]]:
         """Solve puzzle and return up to max_solutions mappings."""
@@ -324,7 +316,7 @@ class ColumnCSPSolver:
         col_idx: int,
         current_sum: int,
         carry_in: int,
-        res_char: Optional[str],
+        res_char: str | None,
         assignment: dict[str, int],
         used_digits: set[int],
         solutions: list[dict[str, int]],
@@ -387,7 +379,7 @@ def generate_column_constraints(parsed: ParsedPuzzle) -> list[ColumnConstraint]:
     for c in range(max_len):
         col_name: str = COLUMN_NAMES[c] if c < len(COLUMN_NAMES) else f"10^{c}"
         col_ops: list[str] = [op[-1 - c] for op in parsed.operands if c < len(op)]
-        res_char: Optional[str] = parsed.result[-1 - c] if c < len(parsed.result) else None
+        res_char: str | None = parsed.result[-1 - c] if c < len(parsed.result) else None
 
         ops_expr: str = " + ".join(col_ops) if col_ops else "0"
         c_in_str: str = f" + c{c}" if c > 0 else ""
@@ -532,7 +524,7 @@ def solve(expression: str, max_solutions: int = 5) -> dict[str, Any]:
             "error": str(e),
             "solutions": [],
             "stats": {"nodes_explored": 0, "backtracks": 0, "solve_time_ms": 0.0},
-            "reasoning_trace": [f"Parsing failed: {str(e)}"],
+            "reasoning_trace": [f"Parsing failed: {e!s}"],
             "metadata": {}
         }
 

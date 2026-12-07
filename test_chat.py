@@ -2,9 +2,9 @@
 Interactive test harness for cryptarithmetic ADK chat agent.
 Requires GOOGLE_API_KEY in environment.
 """
-import sys
-import os
 import asyncio
+import os
+import sys
 import warnings
 
 sys.path.insert(0, os.path.abspath(os.path.dirname(__file__)))
@@ -13,7 +13,7 @@ warnings.filterwarnings('ignore')
 
 
 async def test() -> None:
-    from api.index import chat_endpoint, ChatRequest
+    from api.index import ChatRequest, chat_endpoint
     print("Testing ADK Chat Agent with 'Solve SEND + MORE = MONEY'...")
     r = await chat_endpoint(ChatRequest(message='Solve SEND + MORE = MONEY'))
     print('TOOLS:', r.tool_calls)

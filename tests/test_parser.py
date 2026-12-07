@@ -5,10 +5,10 @@ Covers 2-addend, multi-addend, whitespace, casing, invalid syntax, and variable 
 import pytest
 
 from cryptarithmetic_agent.solver import (
-    parse_puzzle,
-    parse_puzzle_details,
     PuzzleSyntaxError,
     TooManyVariablesError,
+    parse_puzzle,
+    parse_puzzle_details,
 )
 
 
@@ -34,7 +34,7 @@ def test_parse_valid_multi_addend() -> None:
 
 def test_parse_four_addends() -> None:
     """Test parsing puzzle with 4 addends."""
-    operands, result, all_letters, leading = parse_puzzle("SO + MANY + MORE + MEN = SEEM")
+    operands, result, _all_letters, _leading = parse_puzzle("SO + MANY + MORE + MEN = SEEM")
     assert len(operands) == 4
     assert result == "SEEM"
     assert operands == ["SO", "MANY", "MORE", "MEN"]
@@ -42,14 +42,14 @@ def test_parse_four_addends() -> None:
 
 def test_parse_case_insensitivity() -> None:
     """Ensure parser converts lowercase to uppercase correctly."""
-    operands, result, all_letters, leading = parse_puzzle("send + more = money")
+    operands, result, _all_letters, _leading = parse_puzzle("send + more = money")
     assert operands == ["SEND", "MORE"]
     assert result == "MONEY"
 
 
 def test_parse_whitespace_robustness() -> None:
     """Ensure parser handles leading, trailing, and inter-token whitespace."""
-    operands, result, all_letters, leading = parse_puzzle("   SEND   +    MORE    =   MONEY   ")
+    operands, result, _all_letters, _leading = parse_puzzle("   SEND   +    MORE    =   MONEY   ")
     assert operands == ["SEND", "MORE"]
     assert result == "MONEY"
 

@@ -1,19 +1,36 @@
 """
 Unit and integration tests for FastAPI REST endpoints.
-Covers /health, /solve, /explain, /validate, /history, and /chat.
+Covers /, /health, /solve, /explain, /validate, /generate, /history, /chat, and /assets.
 """
 from fastapi.testclient import TestClient
+
 from api.index import app
 
 client = TestClient(app)
 
 
-def test_root_endpoint() -> None:
-    """Test GET / returns service information."""
-    response = client.get("/")
+def test_root_endpoint_json() -> None:
+    """Test GET / returns JSON service information for API clients."""
+    response = client.get("/", headers={"Accept": "application/json"})
     assert response.status_code == 200
     data = response.json()
     assert data["status"] == "ok"
+
+
+def test_root_endpoint_html() -> None:
+    """Test GET / serves interactive HTML UI when text/html is requested."""
+    response = client.get("/", headers={"Accept": "text/html"})
+    assert response.status_code == 200
+    assert "text/html" in response.headers["content-type"]
+    assert "three-stage" in response.text
+    assert "Cryptarithmetic" in response.text
+
+
+def test_static_assets_served() -> None:
+    """Test static frontend assets load cleanly with HTTP 200."""
+    for path in ["/assets/styles.css", "/assets/scene3d.js", "/assets/app.js"]:
+        response = client.get(path)
+        assert response.status_code == 200
 
 
 def test_health_endpoints() -> None:
@@ -25,6 +42,7 @@ def test_health_endpoints() -> None:
         assert data["status"] == "healthy"
         assert data["service"] == "cryptarithmetic-adk-python"
         assert data["version"] == "1.0.0"
+        assert "gemini_configured" in data
 
 
 def test_solve_endpoint_valid() -> None:
@@ -38,6 +56,7 @@ def test_solve_endpoint_valid() -> None:
     assert data["solutions"][0]["substituted"] == "9567 + 1085 = 10652"
     assert data["stats"]["solve_time_ms"] > 0
     assert len(data["reasoning_trace"]) > 0
+    assert len(data["column_equations"]) == 5
 
 
 def test_solve_endpoint_multi_addend() -> None:
@@ -98,6 +117,17 @@ def test_validate_endpoint_invalid_syntax() -> None:
     assert data["error"] is not None
 
 
+def test_generate_endpoint() -> None:
+    """Test GET /api/generate returns solvable puzzle and 3D context."""
+    response = client.get("/api/generate?difficulty=hard")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["solvable"] is True
+    assert data["difficulty"] == "hard"
+    assert "expression" in data
+    assert data["puzzle_context"] is not None
+
+
 def test_history_endpoint() -> None:
     """Test GET /history endpoint."""
     response = client.get("/history")
@@ -107,11 +137,48 @@ def test_history_endpoint() -> None:
     assert "sessions" in data
 
 
-def test_chat_endpoint_fallback_without_key() -> None:
-    """Test POST /api/chat gracefully advises user when GOOGLE_API_KEY is not set."""
-    payload = {"message": "Solve SEND + MORE = MONEY"}
-    response = client.post("/api/chat", json=payload)
+def test_chat_endpoint_solves_locally_without_key() -> None:
+    """Test POST /api/chat solves puzzles locally with full trace when no API key is set."""
+    response = client.post("/api/chat", json={"message": "Solve SEND + MORE = MONEY"})
     assert response.status_code == 200
     data = response.json()
-    assert "reply" in data
-    assert "session_id" in data
+    assert data["mode"] == "local-csp"
+    assert "solve_puzzle" in data["tool_calls"]
+    assert "9567 + 1085 = 10652" in data["reply"]
+    assert data["puzzle_context"]["solved"] is True
+    assert data["puzzle_context"]["mapping"]["M"] == 1
+    assert data["session_id"]
+
+
+def test_chat_endpoint_local_hints_validate_generate_and_followup() -> None:
+    """Test local CSP chat handles generate, validate, hints, and session follow-up."""
+    gen_res = client.post("/api/chat", json={"message": "Generate a hard puzzle"})
+    assert gen_res.status_code == 200
+    gen_data = gen_res.json()
+    assert "generate_puzzle" in gen_data["tool_calls"]
+    sid = gen_data["session_id"]
+
+    hint_res = client.post(
+        "/api/chat",
+        json={"message": "Give me a hint at level 2", "session_id": sid},
+    )
+    assert hint_res.status_code == 200
+    hint_data = hint_res.json()
+    assert "explain_solution" in hint_data["tool_calls"]
+    assert "Level 2/3" in hint_data["reply"]
+
+    val_res = client.post(
+        "/api/chat",
+        json={"message": "Is BASE + BALL = GAMES valid?", "session_id": sid},
+    )
+    assert val_res.status_code == 200
+    val_data = val_res.json()
+    assert "validate_puzzle" in val_data["tool_calls"]
+    assert "Solvable" in val_data["reply"]
+
+    algo_res = client.post(
+        "/api/chat",
+        json={"message": "How does the algorithm work?", "session_id": sid},
+    )
+    assert algo_res.status_code == 200
+    assert "MRV" in algo_res.json()["reply"]

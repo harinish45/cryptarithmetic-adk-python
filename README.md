@@ -9,11 +9,11 @@
 [![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](https://python.org)
 [![Gemini](https://img.shields.io/badge/Gemini-2.5%20Flash-4285F4?logo=google&logoColor=white)](https://ai.google.dev)
 [![ADK](https://img.shields.io/badge/Google%20ADK-Agent-orange)](https://google.github.io/adk-docs)
-[![Vercel](https://img.shields.io/badge/Vercel-Deployed-000000?logo=vercel)](vercel.json)
+[![Vercel](https://img.shields.io/badge/Vercel-Live%20Demo-000000?logo=vercel)](https://cryptarithmetic-adk-py.vercel.app)
 
-> *Solves cryptarithmetic puzzles using Google ADK + Gemini 2.5 Flash with step-by-step reasoning and conversational explanations*
+> *Solves cryptarithmetic puzzles using Google ADK + Gemini 2.5 Flash (or instant zero-key Local CSP Engine) with a live Three.js 3D Constraint-Graph & Letter-Cube visualizer*
 
-[📋 TODO](TODO.md) · [🧪 Test Chat](test_chat.py) · [🚀 Live Demo](#)
+[🚀 Live Deployment](https://cryptarithmetic-adk-py.vercel.app) · [📋 TODO](TODO.md) · [🧪 Test Chat](test_chat.py)
 
 </div>
 
@@ -103,11 +103,12 @@ uvicorn api.main:app --reload
 
 ```
 cryptarithmetic-adk-python/
-├── 🤖  cryptarithmetic_agent/  # Google ADK agent + tools
-├── 🌐  api/                   # FastAPI backend
-├── 🖥️  public/                # Frontend assets
+├── 🤖  cryptarithmetic_agent/  # Google ADK agent + CSP solver engine
+├── 🌐  api/                   # FastAPI serverless backend + local CSP chat fallback
+├── 🖥️  public/                # Three.js 3D Constraint-Graph UI + chat frontend
+├── 🧪  tests/                 # 45 unit & integration tests
 ├── 🧪  test_chat.py           # Chat test harness
-└── ⚙️  vercel.json            # Deployment config
+└── ⚙️  vercel.json            # Vercel Python + static routing config
 ```
 
 ---

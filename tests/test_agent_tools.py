@@ -3,13 +3,13 @@ Unit tests for ADK agent tools and schema interfaces.
 Covers solve_puzzle, validate_puzzle, explain_solution, and generate_puzzle.
 """
 from cryptarithmetic_agent.agent import (
-    solve_puzzle,
-    validate_puzzle,
-    explain_solution,
+    ALL_TOOLS,
     explain_puzzle,
+    explain_solution,
     generate_puzzle,
     root_agent,
-    ALL_TOOLS,
+    solve_puzzle,
+    validate_puzzle,
 )
 
 

@@ -2,15 +2,11 @@
 Unit tests for CSP cryptarithmetic solver engine.
 Covers classic puzzles, multi-addend expressions, unsolvable cases, and performance.
 """
-import pytest
 from cryptarithmetic_agent.solver import (
-    solve,
-    check_solution,
     build_variables,
+    check_solution,
     forward_check,
-    select_mrv,
-    order_lcv,
-    Variable,
+    solve,
 )
 
 

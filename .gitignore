@@ -9,5 +9,7 @@ venv/
 dist/
 build/
 .pytest_cache/
+.mypy_cache/
 .DS_Store
 .vercel
+.env*

@@ -3,11 +3,11 @@ Unit tests for step-by-step reasoning trace and explanation generator.
 Covers hint levels 1, 2, 3, column equation generation, and structural deductions.
 """
 from cryptarithmetic_agent.solver import (
-    parse_puzzle_details,
+    generate_column_constraints,
     generate_hints,
     generate_reasoning_trace,
-    generate_column_constraints,
     generate_structural_deductions,
+    parse_puzzle_details,
     solve,
 )
 
